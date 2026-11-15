@@ -40,7 +40,7 @@ HF_REPO="huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF"
 MODEL_FILENAME="Huihui-Qwen3.8-27B-abliterated-Q8_0.gguf"
 MODEL_ALIAS="pharaoh-agent"
 MODEL_NAME="Qwen3.8-27B Abliterated"
-MODEL_HOST=0.0.0.0
+MODEL_HOST=127.0.0.1
 MODEL_CONTEXT=262144
 MODEL_OUTPUT=32768
 PROVIDER_NAME="Pharaoh Local Qwen"
@@ -67,7 +67,7 @@ case "${PHARAOH_MODEL:-$INSTALLED_MODEL}" in
     MODEL_FILENAME="Qwen3.5-40B-Claude-4.6-Opus-Deckard-Heretic-Uncensored-Thinking.Q8_0.gguf"
     MODEL_ALIAS="pharaoh-deckard"
     MODEL_NAME="Qwen3.5-40B Deckard-Heretic"
-    MODEL_HOST=0.0.0.0
+    MODEL_HOST=127.0.0.1
     MODEL_CONTEXT=262144
     MODEL_OUTPUT=32768
     PROVIDER_NAME="Pharaoh Local Deckard"
@@ -123,6 +123,16 @@ apt_install() {
   sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends "$@"
 }
 
+# The stack is amd64-only. Restricting index downloads to amd64 prevents a
+# broken foreign-architecture index (most often an optional i386 third-party
+# repository) from aborting the whole installer. Transient mirror errors are
+# retried before the caller decides whether stale package lists are usable.
+apt_update() {
+  retry 3 sudo env DEBIAN_FRONTEND=noninteractive apt-get \
+    -o DPkg::Lock::Timeout=180 -o Acquire::Retries=3 \
+    -o APT::Architectures::=amd64 "$@" update
+}
+
 pkg_available() {
   local candidate
   candidate="$(LC_ALL=C apt-cache policy "$1" | sed -n 's/^[[:space:]]*Candidate: //p')"
@@ -133,7 +143,7 @@ ensure_python311() {
   if ! command -v python3.11 >/dev/null 2>&1; then
     if ! pkg_available python3.11; then
       sudo add-apt-repository -y ppa:deadsnakes/ppa || return 1
-      sudo apt-get update || return 1
+      apt_update || return 1
     fi
   fi
   apt_install python3.11 python3.11-venv python3.11-dev
@@ -142,7 +152,9 @@ ensure_python311() {
 bootstrap() {
   require_ubuntu_2204 || return 1
   sudo -v || return 1
-  sudo apt-get -o DPkg::Lock::Timeout=180 update || return 1
+  if ! apt_update; then
+    log_warn "Package index refresh failed; trying the existing APT cache. Fix the failing third-party repository if package installation also fails."
+  fi
   apt_install ca-certificates curl git jq unzip tar python3 python3-pip python3-venv software-properties-common
 }
 

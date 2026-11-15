@@ -38,7 +38,7 @@ STAGE="$(mktemp -d "$STACK_HOME/.llama-install.XXXXXX")"
 trap 'rm -rf -- "$STAGE"' EXIT
 LLAMA_DIR="$STAGE/llama.cpp"
 
-sudo apt-get update
+apt_update
 apt_install curl unzip jq ca-certificates
 
 install_prebuilt() {
@@ -141,7 +141,7 @@ build_from_source() {
     keyring="$STAGE/cuda-keyring.deb"
     retry 3 curl -fSL "https://developer.download.nvidia.com/compute/cuda/repos/$repo/x86_64/cuda-keyring_1.1-1_all.deb" -o "$keyring"
     sudo dpkg -i "$keyring"
-    sudo apt-get update
+    apt_update
     # Does not install/replace NVIDIA drivers or purge the distro toolkit.
     apt_install cuda-toolkit-12-8
     cuda_bin=/usr/local/cuda-12.8/bin

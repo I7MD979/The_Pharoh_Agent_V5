@@ -33,9 +33,9 @@ cleanup() {
       if [ -f "$backup_dir/$unit" ]; then
         sudo install -m 0644 "$backup_dir/$unit" "$unit_dir/$unit" || log_error "Could not restore $unit."
       else
-        if [ -f "$unit_dir/$unit" ] && systemctl is-enabled --quiet "$unit"; then
-          sudo systemctl disable "$unit" || log_error "Could not disable $unit."
-        fi
+        # Removing the generated file is sufficient. Calling `disable` on a
+        # static helper unit only prints a misleading "no installation config"
+        # warning and does not improve rollback.
         sudo rm -f "$unit_dir/$unit" || log_error "Could not remove $unit."
       fi
     done

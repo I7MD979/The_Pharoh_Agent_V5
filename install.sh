@@ -71,14 +71,27 @@ if [ -f "$installed_unit" ] && command -v llama-server >/dev/null; then
   sudo -v
   run_step 2 02-download-model.sh
   run_step 3 03-setup-services.sh
+  MCP_READY=0
+  MCP_CHECK="$(curl -fsS -m 10 -X POST \
+    "http://127.0.0.1:$HEXSTRIKE_MCP_BRIDGE_PORT/mcp" \
+    -H 'Content-Type: application/json' \
+    -H 'Accept: application/json, text/event-stream' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"install-resume-check","version":"1"}}}' \
+    2>/dev/null || true)"
+  grep -q 'hexstrike-ai-mcp' <<<"$MCP_CHECK" && MCP_READY=1
   # Resume only when the agent is already wired to the selected model; a model
-  # switch has to regenerate the OpenCode profile and MCP registration.
+  # switch has to regenerate the OpenCode profile and MCP registration. Merely
+  # having a bridge unit is not enough: a stale Python dependency can leave the
+  # service installed but unable to answer any MCP request.
   if [ -f /etc/systemd/system/hexstrike-bridge.service ] && command -v pharaoh >/dev/null &&
      [ -f "$OPENCODE_CONFIG_DIR/opencode.json" ] &&
      grep -Fq "local/$MODEL_ALIAS" "$OPENCODE_CONFIG_DIR/opencode.json" &&
-     grep -Fq "127.0.0.1:$LLAMA_PORT/v1" "$OPENCODE_CONFIG_DIR/opencode.json"; then
+     grep -Fq "127.0.0.1:$LLAMA_PORT/v1" "$OPENCODE_CONFIG_DIR/opencode.json" &&
+     [ "$MCP_READY" = 1 ]; then
+    log_ok "Existing OpenCode and MCP configuration passed the resume check."
     exit 0
   fi
+  [ "$MCP_READY" = 1 ] || log_warn "Existing MCP bridge is not healthy; repairing it in step 4."
 else
   bootstrap
   run_step 1 01-install-llamacpp.sh

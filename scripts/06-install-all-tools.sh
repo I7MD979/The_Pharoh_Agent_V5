@@ -86,7 +86,7 @@ log_banner "1/7 apt packages"
 export DEBIAN_FRONTEND=noninteractive
 # Pre-answer the wireshark-common debconf question so it cannot block the install.
 echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
-sudo apt-get update -qq || log_warn "apt-get update failed — continuing with cache"
+apt_update -qq || log_warn "apt-get update failed — continuing with cache"
 APT_PKGS=(
   aircrack-ng amass arp-scan autopsy binwalk bulk-extractor checksec
   dirsearch dnsenum dotdotpwn enum4linux exploitdb foremost hashcat
@@ -233,7 +233,7 @@ if ! have msfconsole; then
         }' "$source_file"
       fi
       sudo apt-get clean >>"$TOOLS_LOG" 2>&1
-      if sudo apt-get update -o Acquire::Retries=3 >>"$TOOLS_LOG" 2>&1 &&
+      if apt_update >>"$TOOLS_LOG" 2>&1 &&
          sudo apt-get install -y --no-install-recommends metasploit-framework >>"$TOOLS_LOG" 2>&1; then
         :
       else
@@ -308,7 +308,7 @@ if ! have nxc; then
   if ! command -v python3.11 >>"$TOOLS_LOG" 2>&1; then
     log_info "Installing Python 3.11 (deadsnakes) for netexec…"
     sudo add-apt-repository -y ppa:deadsnakes/ppa >>"$TOOLS_LOG" 2>&1
-    sudo apt-get update -qq >>"$TOOLS_LOG" 2>&1
+    apt_update -qq >>"$TOOLS_LOG" 2>&1
     apt_install python3.11 python3.11-venv python3.11-dev >>"$TOOLS_LOG" 2>&1
   fi
   if command -v python3.11 >>"$TOOLS_LOG" 2>&1; then

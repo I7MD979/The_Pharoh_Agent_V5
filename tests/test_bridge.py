@@ -1,5 +1,6 @@
 """Exercise the official SDK transport with a local fixture tool, without scans."""
 import importlib.util
+import importlib.metadata
 import json
 from pathlib import Path
 import shutil
@@ -12,7 +13,17 @@ import unittest
 import urllib.request
 
 
-@unittest.skipUnless(importlib.util.find_spec('mcp'), 'Install mcp>=1.12,<2 for bridge integration')
+def compatible_mcp_installed():
+    if not importlib.util.find_spec('mcp'):
+        return False
+    try:
+        major = int(importlib.metadata.version('mcp').split('.', 1)[0])
+    except (importlib.metadata.PackageNotFoundError, ValueError):
+        return False
+    return major < 2 and importlib.util.find_spec('mcp.server.fastmcp') is not None
+
+
+@unittest.skipUnless(compatible_mcp_installed(), 'Install mcp>=1.12,<2 for bridge integration')
 class BridgeIntegrationTests(unittest.TestCase):
     def test_fresh_clients_can_list_and_call_tools_without_session_state(self):
         with socket.socket() as sock:

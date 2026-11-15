@@ -30,7 +30,11 @@ if [ -f "$HEXSTRIKE_DIR/requirements.txt" ]; then
   # fastmcp package. Declare a version with Streamable HTTP explicitly.
   FILTERED="$(mktemp)"
   trap 'rm -f "$FILTERED"' EXIT
-  sed '/^[[:space:]]*fastmcp[<=>~![:space:]]/Id' "$HEXSTRIKE_DIR/requirements.txt" > "$FILTERED"
+  # Upstream has used both `fastmcp` and `mcp` requirements over time. Remove
+  # either declaration before applying the known-compatible official SDK pin,
+  # otherwise a future `mcp>=2` line makes pip's resolver abort installation.
+  sed -E '/^[[:space:]]*(fastmcp|mcp)([<=>~![:space:]]|$)/Id' \
+    "$HEXSTRIKE_DIR/requirements.txt" > "$FILTERED"
   retry 3 "$HEXSTRIKE_DIR/venv/bin/python" -m pip install -r "$FILTERED" 'mcp>=1.12,<2'
   rm -f "$FILTERED"
   trap - EXIT
@@ -56,7 +60,7 @@ done
 if [ "${#TO_INSTALL[@]}" -gt 0 ]; then
   # Most security tools live in universe — make sure it is enabled.
   sudo add-apt-repository -y universe >/dev/null 2>&1 || true
-  sudo apt-get update
+  apt_update
   # One unknown package name aborts the WHOLE apt-get install — filter first.
   AVAILABLE=()
   for p in "${TO_INSTALL[@]}"; do

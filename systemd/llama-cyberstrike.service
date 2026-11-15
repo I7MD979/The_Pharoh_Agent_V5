@@ -13,7 +13,7 @@ ExecStart=__LLAMA_BIN__ \
   -m __MODEL_FILE__ \
   --alias __MODEL_ALIAS__ \
   --host __MODEL_HOST__ --port __MODEL_PORT__ \
-  -c __MODEL_CONTEXT__ -ngl 999 \
+  -c __MODEL_CONTEXT__ \
   --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --jinja \
   --reasoning on --reasoning-effort xhigh --reasoning-preserve \
   --slots --metrics \
