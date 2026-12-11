@@ -159,6 +159,27 @@ The optional vision projector is not downloaded. Installation smoke tests disabl
 
 ## Usage
 
+### Close a defensive review with regression evidence
+
+Map the business rule to the regression tests that distinguish a valid result
+from a violation. Run those tests on the revision under review and save a fresh
+[JUnit report](https://docs.pytest.org/en/stable/how-to/output.html#creating-junitxml-format-files).
+Use the evaluator directly or call it as a normal shell tool during a defensive
+code review:
+
+```bash
+python3 scripts/review-evidence.py results.xml \
+  --required 'test_inventory::test_preview_respects_reservations' \
+  --required 'test_inventory::test_commit_respects_reservations'
+```
+
+The decision is based on the named cases. Exit code `0` means all covered cases
+passed, `1` means a rule check failed, and `2` means the evidence is insufficient.
+Missing, skipped, errored, or duplicate results cannot satisfy a required check.
+The JSON includes the outcome for each check and the next action. Passing checks
+support a verdict for the mapped cases. Coverage of the full rule still depends
+on choosing the right boundary tests.
+
 ### CyberStrike review API
 
 Check that the local endpoint lists `pharaoh-review`.
