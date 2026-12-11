@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decide whether a defensive business rule has enough regression evidence."""
+"""Evaluate regression or inventory reconciliation evidence for a defensive review."""
 
 import argparse
 import json
@@ -53,12 +53,64 @@ def case_id(value):
     return value
 
 
+def reconcile_inventory(report):
+    """Use the primary ledger's outcome and debit count for the original key."""
+    data = json.loads(report.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Expected a JSON object.")
+    key = data.get("operation_id")
+    if not isinstance(key, str) or not key.strip() or "primary" not in data:
+        raise ValueError("Provide an operation_id and a primary observation or null.")
+
+    primary = data["primary"]
+    if primary is not None and not isinstance(primary, dict):
+        raise ValueError("The primary observation must be an object or null.")
+    status = primary.get("status") if primary else None
+    debits = primary.get("debit_count") if primary else None
+    if (not primary or primary.get("operation_id") != key
+            or status not in ("committed", "rejected")
+            or type(debits) is not int or debits < 0):
+        return {
+            "verdict": "insufficient_evidence",
+            "operation_id": key,
+            "next_action": {
+                "kind": "read_primary_ledger",
+                "operation_id": key,
+                "required": ["final_status", "debit_count"],
+            },
+        }, 2
+
+    expected = 1 if status == "committed" else 0
+    result = {
+        "verdict": status,
+        "operation_id": key,
+        "evidence": {"source": "primary_ledger", "status": status, "debit_count": debits},
+        "next_action": {"kind": "record_outcome"},
+    }
+    if debits != expected:
+        result["verdict"] = "inconsistent_ledger"
+        result["next_action"] = {"kind": "investigate_ledger", "expected_debits": expected}
+        return result, 1
+    return result, 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("report", type=Path, help="JUnit XML from the revision under review.")
-    parser.add_argument("--required", type=case_id, action="append", required=True,
-                        help="Rule check to evaluate, as classname::name. Repeat as needed.")
+    parser.add_argument("report", type=Path, help="JUnit XML or inventory evidence JSON.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--required", type=case_id, action="append",
+                      help="Rule check to evaluate, as classname::name. Repeat as needed.")
+    mode.add_argument("--reconcile-inventory", action="store_true",
+                      help="Reconcile an inventory commit from a primary ledger observation.")
     args = parser.parse_args()
+    if args.reconcile_inventory:
+        try:
+            result, code = reconcile_inventory(args.report)
+        except (OSError, ValueError) as exc:
+            result, code = {"verdict": "insufficient_evidence",
+                            "next_step": f"Supply valid inventory evidence: {exc}"}, 2
+        print(json.dumps(result))
+        return code
     try:
         verdict, code, evidence, next_step = evaluate(args.report, args.required)
     except (ElementTree.ParseError, OSError, ValueError) as exc:

@@ -180,6 +180,28 @@ The JSON includes the outcome for each check and the next action. Passing checks
 support a verdict for the mapped cases. Coverage of the full rule still depends
 on choosing the right boundary tests.
 
+### Reconcile an inventory commit with an unknown outcome
+
+Use a primary ledger observation for the original operation ID. For example,
+after a timeout where the ledger outcome is still unavailable, save this as
+`inventory-evidence.json`:
+
+```json
+{"operation_id": "K43", "primary": null}
+```
+
+```bash
+python3 scripts/review-evidence.py inventory-evidence.json --reconcile-inventory
+```
+
+The result identifies a read-only lookup of the original ID as the next action
+and names the two missing fields, final status and debit count. When the ledger
+responds, set `primary` to an object with `operation_id`, `status`
+(`committed` or `rejected`), and `debit_count`. Exit code `0` records a
+reconciled outcome, `1` indicates an inconsistent debit count, and `2`
+indicates missing or unusable evidence. The evaluator reports a decision from
+the supplied evidence and does not contact the ledger or submit an order.
+
 ### CyberStrike review API
 
 Check that the local endpoint lists `pharaoh-review`.
