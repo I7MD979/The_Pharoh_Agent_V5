@@ -159,20 +159,6 @@ The optional vision projector is not downloaded. Installation smoke tests disabl
 
 ## Usage
 
-### Scoped local source review with Qwen
-
-Use the local review command when you already know which source files and test
-results are relevant to a business rule. It reads the named UTF-8 files inside
-the project directory (up to 64 KiB total) and sends them to Qwen on loopback.
-The model receives no tools. A missing file or a path outside the project
-stops the command before inference.
-
-```bash
-python3 scripts/review-local.py --root /path/to/inventory \
-  --rule 'An order must not exceed stock remaining after reservations.' \
-  stock.py preview.py fulfillment.py test-results.txt
-```
-
 ### CyberStrike review API
 
 Check that the local endpoint lists `pharaoh-review`.
